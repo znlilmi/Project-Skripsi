@@ -94,8 +94,18 @@ class _ProfilePageState extends State<ProfilePage> {
     );
 
     try {
-      final url = Uri.parse('${ApiConfig.apiUrl}/api_edit_profil.php');
       final nipValue = widget.userData?['nip'] ?? '';
+      if (nipValue == 'GUEST') {
+        await Future.delayed(const Duration(seconds: 1));
+        if (mounted) {
+          Navigator.pop(context); // pop loading dialog
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Foto profil berhasil diperbarui! (Simulasi Mode Guest)'), backgroundColor: Colors.green),
+          );
+        }
+        return;
+      }
+      final url = Uri.parse('${ApiConfig.apiUrl}/api_edit_profil.php');
       
       var request = http.MultipartRequest('POST', url);
       request.fields['nip'] = nipValue;
@@ -401,6 +411,27 @@ class _ProfilePageState extends State<ProfilePage> {
                     try {
                       final url = Uri.parse('${ApiConfig.apiUrl}/api_edit_profil.php');
                       final nipValue = widget.userData?['nip'] ?? '';
+                      if (nipValue == 'GUEST') {
+                        await Future.delayed(const Duration(milliseconds: 500));
+                        widget.userData?['tempat_lahir'] = tempatCtrl.text;
+                        widget.userData?['tanggal_lahir'] = tanggalCtrl.text;
+                        widget.userData?['no_hp'] = noHpCtrl.text;
+                        widget.userData?['email'] = emailCtrl.text;
+                        widget.userData?['alamat'] = alamatCtrl.text;
+
+                        this.setState(() {
+                          tempatLahir = tempatCtrl.text.isEmpty ? "Belum diatur" : tempatCtrl.text;
+                          tanggalLahir = tanggalCtrl.text.isEmpty ? "Belum diatur" : tanggalCtrl.text;
+                          noHp = noHpCtrl.text.isEmpty ? "Belum diatur" : noHpCtrl.text;
+                          email = emailCtrl.text.isEmpty ? "Belum diatur" : emailCtrl.text;
+                          alamat = alamatCtrl.text.isEmpty ? "Belum diatur" : alamatCtrl.text;
+                        });
+                        
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil berhasil diperbarui! (Simulasi Mode Guest)'), backgroundColor: Colors.green));
+                        setState(() => isLoading = false);
+                        return;
+                      }
                       final response = await http.post(
                         url,
                         body: {
@@ -519,6 +550,13 @@ class _ProfilePageState extends State<ProfilePage> {
                     try {
                       final url = Uri.parse('${ApiConfig.apiUrl}/api_ubah_password.php');
                       final nipValue = widget.userData?['nip'] ?? '';
+                      if (nipValue == 'GUEST') {
+                        await Future.delayed(const Duration(milliseconds: 500));
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password berhasil diubah! (Simulasi Mode Guest)'), backgroundColor: Colors.green));
+                        setState(() => isLoading = false);
+                        return;
+                      }
                       final response = await http.post(
                         url,
                         body: {

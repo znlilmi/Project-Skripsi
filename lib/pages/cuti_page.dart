@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import '../services/api_config.dart';
+import '../services/notification_service.dart';
 
 class CutiPage extends StatefulWidget {
   final String nip;
@@ -38,6 +40,9 @@ class _CutiPageState extends State<CutiPage> {
   int _sisaCuti = 0;
   int _terpakai = 0;
   bool _isLoading = true;
+  Timer? _pollingTimer;
+  final Map<String, String> _knownStatusMap = {};
+  bool _isFirstLoad = true;
 
   final String _baseUrl = ApiConfig.apiUrl;
 
@@ -45,47 +50,124 @@ class _CutiPageState extends State<CutiPage> {
   void initState() {
     super.initState();
     _fetchData();
+    // Polling data secara berkala setiap 10 detik
+    _pollingTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
+      _fetchData(silent: true);
+    });
   }
 
-  Future<void> _fetchData() async {
-    setState(() => _isLoading = true);
+  Future<void> _fetchData({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
+    if (widget.nip == 'GUEST') {
+      if (!silent) {
+        setState(() {
+          _sisaCuti = 12;
+          _terpakai = 3;
+          _riwayat = [
+            _RiwayatCuti(
+              periode: '05 Jan 2026 - 07 Jan 2026',
+              alasan: 'Acara Keluarga',
+              status: _StatusCuti.disetujui,
+            ),
+            _RiwayatCuti(
+              periode: '12 Feb 2026 - 13 Feb 2026',
+              alasan: 'Sakit (Surat Dokter)',
+              status: _StatusCuti.disetujui,
+            ),
+            _RiwayatCuti(
+              periode: '01 Jul 2026 - 03 Jul 2026',
+              alasan: 'Liburan Akhir Tahun',
+              status: _StatusCuti.pending,
+            ),
+          ];
+          _isLoading = false;
+        });
+      }
+      return;
+    }
     try {
       final response = await http.get(Uri.parse('$_baseUrl/api_cuti.php?nip=${widget.nip}')).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['status'] == 'success') {
           final List rawRiwayat = data['data'];
-          setState(() {
-            _sisaCuti = data['sisa_cuti'] ?? 0;
-            _terpakai = data['terpakai'] ?? 0;
-            _riwayat = rawRiwayat.map((e) {
-              final start = DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(e['tgl_mulai']));
-              final end = DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(e['tgl_selesai']));
-              
-              _StatusCuti status;
-              switch (e['status_cuti'].toString().toLowerCase()) {
-                case 'disetujui': status = _StatusCuti.disetujui; break;
-                case 'ditolak': status = _StatusCuti.ditolak; break;
-                default: status = _StatusCuti.pending;
-              }
 
-              return _RiwayatCuti(
-                periode: '$start - $end',
-                alasan: e['alasan'],
-                status: status,
-              );
-            }).toList();
-            _isLoading = false;
-          });
+          // Deteksi perubahan status untuk notifikasi
+          for (var item in rawRiwayat) {
+            final String itemKey = (item['id_cuti'] ?? item['id'] ?? "${item['tgl_mulai']}_${item['alasan']}").toString();
+            final String currentStatus = (item['status_cuti'] ?? item['status'] ?? 'pending').toString().toLowerCase();
+
+            if (!_isFirstLoad && _knownStatusMap.containsKey(itemKey)) {
+              final String oldStatus = _knownStatusMap[itemKey]!;
+              if (oldStatus != currentStatus) {
+                final notifId = DateTime.now().millisecondsSinceEpoch % 100000;
+                final start = DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(item['tgl_mulai']));
+                final end = DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(item['tgl_selesai']));
+                final periodeStr = "$start - $end";
+
+                if (currentStatus == 'disetujui') {
+                  NotificationService.showNotification(
+                    id: notifId,
+                    title: "Pengajuan Cuti Disetujui! ✅",
+                    body: "Pengajuan cuti Anda untuk periode $periodeStr telah disetujui.",
+                  );
+                } else if (currentStatus == 'ditolak') {
+                  NotificationService.showNotification(
+                    id: notifId,
+                    title: "Pengajuan Cuti Ditolak ❌",
+                    body: "Pengajuan cuti Anda untuk periode $periodeStr ditolak oleh Admin.",
+                  );
+                } else {
+                  NotificationService.showNotification(
+                    id: notifId,
+                    title: "Status Cuti Diperbarui ℹ️",
+                    body: "Status pengajuan cuti Anda ($periodeStr) diubah menjadi $currentStatus.",
+                  );
+                }
+              }
+            }
+            _knownStatusMap[itemKey] = currentStatus;
+          }
+          _isFirstLoad = false;
+
+          if (mounted) {
+            setState(() {
+              _sisaCuti = data['sisa_cuti'] ?? 0;
+              _terpakai = data['terpakai'] ?? 0;
+              _riwayat = rawRiwayat.map((e) {
+                final start = DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(e['tgl_mulai']));
+                final end = DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(e['tgl_selesai']));
+                
+                _StatusCuti status;
+                switch (e['status_cuti'].toString().toLowerCase()) {
+                  case 'disetujui': status = _StatusCuti.disetujui; break;
+                  case 'ditolak': status = _StatusCuti.ditolak; break;
+                  default: status = _StatusCuti.pending;
+                }
+
+                return _RiwayatCuti(
+                  periode: '$start - $end',
+                  alasan: e['alasan'],
+                  status: status,
+                );
+              }).toList();
+              _isLoading = false;
+            });
+          }
         }
       }
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (mounted && !silent) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   @override
   void dispose() {
+    _pollingTimer?.cancel();
     _startDateController.dispose();
     _endDateController.dispose();
     _reasonController.dispose();
@@ -115,6 +197,24 @@ class _CutiPageState extends State<CutiPage> {
     }
 
     setState(() => _isLoading = true);
+    if (widget.nip == 'GUEST') {
+      _showSnack('Pengajuan cuti berhasil dikirim (Simulasi Mode Guest)', Colors.green);
+      final start = _startDateController.text;
+      final end = _endDateController.text;
+      final reason = _reasonController.text;
+      _startDateController.clear();
+      _endDateController.clear();
+      _reasonController.clear();
+      setState(() {
+        _riwayat.insert(0, _RiwayatCuti(
+          periode: '$start - $end',
+          alasan: reason,
+          status: _StatusCuti.pending,
+        ));
+        _isLoading = false;
+      });
+      return;
+    }
     try {
       final tglMulai = _dbFormat.format(_dateFormat.parse(_startDateController.text));
       final tglSelesai = _dbFormat.format(_dateFormat.parse(_endDateController.text));

@@ -109,11 +109,58 @@ class _RiwayatPageState extends State<RiwayatPage> {
       _isLoading = true;
       _errorMsg = '';
     });
+
+    if (widget.nip == 'GUEST') {
+      setState(() {
+        _semua = [
+          const _RiwayatAbsensi(
+            tanggal: '2026-07-10',
+            jamMasuk: '07:25:12',
+            jamKeluar: '16:35:45',
+            statusKehadiran: 'Hadir',
+            fotoMasuk: '',
+            fotoKeluar: '',
+            jarakMasuk: 12.5,
+            jarakKeluar: 15.1,
+            lokasiMasukNama: 'Kantor Pusat (Demo)',
+            lokasiKeluarNama: 'Kantor Pusat (Demo)',
+          ),
+          const _RiwayatAbsensi(
+            tanggal: '2026-07-09',
+            jamMasuk: '07:45:00',
+            jamKeluar: '16:31:10',
+            statusKehadiran: 'Terlambat',
+            fotoMasuk: '',
+            fotoKeluar: '',
+            jarakMasuk: 45.2,
+            jarakKeluar: 22.0,
+            lokasiMasukNama: 'Kantor Pusat (Demo)',
+            lokasiKeluarNama: 'Kantor Pusat (Demo)',
+          ),
+          const _RiwayatAbsensi(
+            tanggal: '2026-07-08',
+            jamMasuk: '07:12:30',
+            jamKeluar: '16:40:22',
+            statusKehadiran: 'Hadir',
+            fotoMasuk: '',
+            fotoKeluar: '',
+            jarakMasuk: 8.9,
+            jarakKeluar: 10.2,
+            lokasiMasukNama: 'Kantor Pusat (Demo)',
+            lokasiKeluarNama: 'Kantor Pusat (Demo)',
+          ),
+        ];
+        _isLoading = false;
+      });
+      return;
+    }
+
     try {
       final bulan = _selectedMonth.month.toString().padLeft(2, '0');
       final tahun = _selectedMonth.year.toString();
       final url = Uri.parse(
-          '$_baseUrl/api_riwayat_absen.php?nip=${widget.nip}&bulan=$bulan&tahun=$tahun');
+        '$_baseUrl/api_riwayat_absen.php?nip=${widget.nip}&bulan=$bulan&tahun=$tahun',
+      );
       final response = await http.get(url).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final resData = jsonDecode(response.body);
@@ -147,9 +194,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
 
   List<_RiwayatAbsensi> get _filtered {
     if (_filterStatus == null) return _semua;
-    return _semua
-        .where((r) => r.statusKehadiran == _filterStatus)
-        .toList();
+    return _semua.where((r) => r.statusKehadiran == _filterStatus).toList();
   }
 
   Future<void> _pickMonth() async {
@@ -185,12 +230,18 @@ class _RiwayatPageState extends State<RiwayatPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Filter Status',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const Text(
+                'Filter Status',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 14),
               _filterTile(ctx, null, 'Semua'),
               _filterTile(ctx, 'Hadir', 'Tepat Waktu'),
               _filterTile(ctx, 'Terlambat', 'Terlambat'),
+              _filterTile(ctx, 'Diluar Radius', 'Diluar Radius'),
+              _filterTile(ctx, 'Diluar Radius & Terlambat', 'Diluar Radius & Terlambat'),
+              _filterTile(ctx, 'Alpa', 'Alpa / Mangkir'),
+              _filterTile(ctx, 'Tugas Lapangan', 'Tugas Lapangan'),
             ],
           ),
         );
@@ -234,7 +285,9 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   fit: BoxFit.contain,
                   loadingBuilder: (context, child, loadingProgress) {
                     if (loadingProgress == null) return child;
-                    return const Center(child: CircularProgressIndicator(color: Colors.white));
+                    return const Center(
+                      child: CircularProgressIndicator(color: Colors.white),
+                    );
                   },
                 ),
               ),
@@ -256,14 +309,20 @@ class _RiwayatPageState extends State<RiwayatPage> {
               right: 0,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withOpacity(0.5),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     label,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -276,8 +335,34 @@ class _RiwayatPageState extends State<RiwayatPage> {
 
   void _showDetailDialog(_RiwayatAbsensi row) {
     final isHadir = row.statusKehadiran == 'Hadir';
-    final statusColor = isHadir ? const Color(0xFF16A34A) : const Color(0xFFD97706);
-    final statusBg = isHadir ? const Color(0xFFDCFCE7) : const Color(0xFFFFF3CD);
+    final isTugasLapangan = row.statusKehadiran == 'Tugas Lapangan';
+    final isDiluarRadiusTerlambat = row.statusKehadiran == 'Diluar Radius & Terlambat';
+    final isAlpa = row.statusKehadiran == 'Alpa';
+    final isSakit = row.statusKehadiran == 'Sakit';
+    final isIzin = row.statusKehadiran == 'Izin';
+
+    final Color statusColor;
+    final Color statusBg;
+    if (isHadir) {
+      statusColor = const Color(0xFF16A34A);
+      statusBg = const Color(0xFFDCFCE7);
+    } else if (isTugasLapangan) {
+      statusColor = const Color(0xFF0369A1);
+      statusBg = const Color(0xFFE0F2FE);
+    } else if (isDiluarRadiusTerlambat || isAlpa) {
+      statusColor = const Color(0xFFDC2626);
+      statusBg = const Color(0xFFFEE2E2);
+    } else if (isSakit) {
+      statusColor = const Color(0xFF6B21A8);
+      statusBg = const Color(0xFFF3E8FF);
+    } else if (isIzin) {
+      statusColor = const Color(0xFF1D4ED8);
+      statusBg = const Color(0xFFDBEAFE);
+    } else {
+      statusColor = const Color(0xFFD97706);
+      statusBg = const Color(0xFFFFF3CD);
+    }
+
     final statusLabel = isHadir ? 'Tepat Waktu' : (row.statusKehadiran ?? '-');
 
     showDialog(
@@ -287,7 +372,9 @@ class _RiwayatPageState extends State<RiwayatPage> {
       builder: (context) {
         return Dialog(
           backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
           insetPadding: const EdgeInsets.symmetric(horizontal: 20),
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -299,19 +386,27 @@ class _RiwayatPageState extends State<RiwayatPage> {
                 Row(
                   children: [
                     Container(
-                      width: 28, height: 28,
+                      width: 28,
+                      height: 28,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF0062FF), shape: BoxShape.circle),
+                        color: Color(0xFF0062FF),
+                        shape: BoxShape.circle,
+                      ),
                       alignment: Alignment.center,
-                      child: const Icon(Icons.history_rounded,
-                          size: 16, color: Colors.white),
+                      child: const Icon(
+                        Icons.history_rounded,
+                        size: 16,
+                        color: Colors.white,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Detail – ${row.periodeLabel}',
                         style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -327,13 +422,18 @@ class _RiwayatPageState extends State<RiwayatPage> {
                 // Hari
                 Row(
                   children: [
-                    const Icon(Icons.calendar_today_outlined,
-                        size: 14, color: Color(0xFF0062FF)),
+                    const Icon(
+                      Icons.calendar_today_outlined,
+                      size: 14,
+                      color: Color(0xFF0062FF),
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       '${row.hariLabel}, ${row.periodeLabel}',
                       style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w700),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
@@ -342,11 +442,21 @@ class _RiwayatPageState extends State<RiwayatPage> {
                 // Jam masuk & pulang
                 Row(
                   children: [
-                    Expanded(child: _jamBox('Jam Masuk', row.jamMasuk,
-                        const Color(0xFF16A34A))),
+                    Expanded(
+                      child: _jamBox(
+                        'Jam Masuk',
+                        row.jamMasuk,
+                        const Color(0xFF16A34A),
+                      ),
+                    ),
                     const SizedBox(width: 10),
-                    Expanded(child: _jamBox('Jam Pulang', row.jamKeluar,
-                        const Color(0xFF2563EB))),
+                    Expanded(
+                      child: _jamBox(
+                        'Jam Pulang',
+                        row.jamKeluar,
+                        const Color(0xFF2563EB),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -354,41 +464,60 @@ class _RiwayatPageState extends State<RiwayatPage> {
                 // Foto masuk & pulang
                 Row(
                   children: [
-                    Expanded(child: _fotoBox(
-                      label: 'Foto Masuk',
-                      namaFile: row.fotoMasuk,
-                      iconColor: const Color(0xFF16A34A),
-                    )),
+                    Expanded(
+                      child: _fotoBox(
+                        label: 'Foto Masuk',
+                        namaFile: row.fotoMasuk,
+                        iconColor: const Color(0xFF16A34A),
+                      ),
+                    ),
                     const SizedBox(width: 10),
-                    Expanded(child: _fotoBox(
-                      label: 'Foto Pulang',
-                      namaFile: row.fotoKeluar,
-                      iconColor: const Color(0xFF2563EB),
-                    )),
+                    Expanded(
+                      child: _fotoBox(
+                        label: 'Foto Pulang',
+                        namaFile: row.fotoKeluar,
+                        iconColor: const Color(0xFF2563EB),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
 
-                // Lokasi Absen
-                if (row.lokasiMasukNama != null || row.lokasiKeluarNama != null)
+                // Lokasi Absen / Penugasan
+                if (isTugasLapangan ||
+                    row.lokasiMasukNama != null ||
+                    row.lokasiKeluarNama != null)
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 12,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF0062FF).withOpacity(0.05),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF0062FF).withOpacity(0.15)),
+                      border: Border.all(
+                        color: const Color(0xFF0062FF).withOpacity(0.15),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.place, size: 14, color: Color(0xFF0062FF)),
+                            Icon(
+                              isTugasLapangan
+                                  ? Icons.assignment_turned_in
+                                  : Icons.place,
+                              size: 14,
+                              color: const Color(0xFF0062FF),
+                            ),
                             const SizedBox(width: 6),
-                            const Text(
-                              'Lokasi Absen',
-                              style: TextStyle(
+                            Text(
+                              isTugasLapangan
+                                  ? 'Lokasi Penugasan'
+                                  : 'Lokasi Absen',
+                              style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: Color(0xFF0062FF),
@@ -397,13 +526,14 @@ class _RiwayatPageState extends State<RiwayatPage> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        if (row.lokasiMasukNama != null)
+                        if (isTugasLapangan || row.lokasiMasukNama != null)
                           Padding(
                             padding: const EdgeInsets.only(left: 20),
                             child: Row(
                               children: [
                                 Container(
-                                  width: 6, height: 6,
+                                  width: 6,
+                                  height: 6,
                                   decoration: const BoxDecoration(
                                     color: Color(0xFF16A34A),
                                     shape: BoxShape.circle,
@@ -412,7 +542,9 @@ class _RiwayatPageState extends State<RiwayatPage> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'Masuk: ${row.lokasiMasukNama}',
+                                    isTugasLapangan
+                                        ? 'Masuk: Sesuai Surat Tugas (Luar Radius)'
+                                        : 'Masuk: ${row.lokasiMasukNama}',
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
@@ -423,15 +555,20 @@ class _RiwayatPageState extends State<RiwayatPage> {
                               ],
                             ),
                           ),
-                        if (row.lokasiMasukNama != null && row.lokasiKeluarNama != null)
+                        if ((isTugasLapangan && row.jamKeluar != null) ||
+                            (row.lokasiMasukNama != null &&
+                                row.lokasiKeluarNama != null))
                           const SizedBox(height: 4),
-                        if (row.lokasiKeluarNama != null)
+                        if (isTugasLapangan
+                            ? (row.jamKeluar != null)
+                            : (row.lokasiKeluarNama != null))
                           Padding(
                             padding: const EdgeInsets.only(left: 20),
                             child: Row(
                               children: [
                                 Container(
-                                  width: 6, height: 6,
+                                  width: 6,
+                                  height: 6,
                                   decoration: const BoxDecoration(
                                     color: Color(0xFF2563EB),
                                     shape: BoxShape.circle,
@@ -440,7 +577,9 @@ class _RiwayatPageState extends State<RiwayatPage> {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    'Pulang: ${row.lokasiKeluarNama}',
+                                    isTugasLapangan
+                                        ? 'Pulang: Sesuai Surat Tugas (Luar Radius)'
+                                        : 'Pulang: ${row.lokasiKeluarNama}',
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
@@ -454,15 +593,40 @@ class _RiwayatPageState extends State<RiwayatPage> {
                       ],
                     ),
                   ),
-                if (row.lokasiMasukNama != null || row.lokasiKeluarNama != null)
+                if (isTugasLapangan ||
+                    row.lokasiMasukNama != null ||
+                    row.lokasiKeluarNama != null)
                   const SizedBox(height: 10),
 
                 // Jarak
-                if (row.jarakMasuk != null || row.jarakKeluar != null)
+                if (isTugasLapangan)
                   Row(
                     children: [
-                      const Icon(Icons.location_on_outlined,
-                          size: 14, color: Color(0xFF0062FF)),
+                      const Icon(
+                        Icons.public,
+                        size: 14,
+                        color: Color(0xFF0062FF),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Bebas Radius (Tugas Lapangan)',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else if (row.jarakMasuk != null || row.jarakKeluar != null)
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: Color(0xFF0062FF),
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -473,32 +637,46 @@ class _RiwayatPageState extends State<RiwayatPage> {
                               'Pulang: ${row.jarakKeluar!.toStringAsFixed(1)} m',
                           ].join('  •  '),
                           style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade600),
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                if (row.jarakMasuk != null || row.jarakKeluar != null) const SizedBox(height: 10),
+                if (isTugasLapangan ||
+                    row.jarakMasuk != null ||
+                    row.jarakKeluar != null)
+                  const SizedBox(height: 10),
 
                 // Status badge
                 Row(
                   children: [
-                    Text('Status: ',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade500)),
+                    Text(
+                      'Status: ',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade500,
+                      ),
+                    ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 5),
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
-                          color: statusBg,
-                          borderRadius: BorderRadius.circular(99)),
-                      child: Text(statusLabel,
-                          style: TextStyle(
-                              color: statusColor,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800)),
+                        color: statusBg,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: TextStyle(
+                          color: statusColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -513,10 +691,13 @@ class _RiwayatPageState extends State<RiwayatPage> {
                       side: BorderSide(color: Colors.grey.shade300),
                       foregroundColor: Colors.grey.shade800,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Tutup',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: const Text(
+                      'Tutup',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],
@@ -538,16 +719,22 @@ class _RiwayatPageState extends State<RiwayatPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 10,
-                  color: Colors.grey.shade500,
-                  fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              color: Colors.grey.shade500,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 2),
           Text(
             jam != null ? jam.substring(0, 5) : '--:--',
             style: TextStyle(
-                fontSize: 18, fontWeight: FontWeight.w900, color: color),
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -560,8 +747,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
     required Color iconColor,
   }) {
     final hasFoto = namaFile != null && namaFile.isNotEmpty;
-    final fotoUrl =
-        '${ApiConfig.baseUrl}/uploads/absensi/$namaFile';
+    final fotoUrl = '${ApiConfig.baseUrl}/uploads/absensi/$namaFile';
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -584,19 +770,22 @@ class _RiwayatPageState extends State<RiwayatPage> {
                         width: double.infinity,
                         height: 80,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _fotoPlaceholder(
-                            iconColor, 'Gagal\nMemuat'),
+                        errorBuilder: (_, _, _) =>
+                            _fotoPlaceholder(iconColor, 'Gagal\nMemuat'),
                       ),
                     )
                   : _fotoPlaceholder(Colors.grey, 'Belum\nAda'),
             ),
           ),
           const SizedBox(height: 6),
-          Text(label,
-              style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF374151))),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF374151),
+            ),
+          ),
         ],
       ),
     );
@@ -610,12 +799,17 @@ class _RiwayatPageState extends State<RiwayatPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.image_not_supported_outlined,
-              size: 26, color: color.withOpacity(0.5)),
+          Icon(
+            Icons.image_not_supported_outlined,
+            size: 26,
+            color: color.withOpacity(0.5),
+          ),
           const SizedBox(height: 4),
-          Text(text,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 9, color: color.withOpacity(0.6))),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 9, color: color.withOpacity(0.6)),
+          ),
         ],
       ),
     );
@@ -658,10 +852,13 @@ class _RiwayatPageState extends State<RiwayatPage> {
                         children: [
                           Icon(Icons.arrow_back, color: Colors.white, size: 20),
                           SizedBox(width: 6),
-                          Text('Beranda',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w500)),
+                          Text(
+                            'Beranda',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -670,9 +867,10 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   const Text(
                     'Riwayat Kehadiran',
                     style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold),
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   // Kontrol bulan + filter
@@ -685,29 +883,39 @@ class _RiwayatPageState extends State<RiwayatPage> {
                           borderRadius: BorderRadius.circular(12),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 10),
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.white.withOpacity(0.15),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                  color: Colors.white.withOpacity(0.3)),
+                                color: Colors.white.withOpacity(0.3),
+                              ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.calendar_month_outlined,
-                                    size: 16, color: Colors.white),
+                                const Icon(
+                                  Icons.calendar_month_outlined,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     _monthFmt.format(_selectedMonth),
                                     style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
-                                const Icon(Icons.expand_more,
-                                    color: Colors.white, size: 18),
+                                const Icon(
+                                  Icons.expand_more,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
                               ],
                             ),
                           ),
@@ -720,14 +928,17 @@ class _RiwayatPageState extends State<RiwayatPage> {
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: _filterStatus != null
                                 ? Colors.white
                                 : Colors.white.withOpacity(0.15),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                                color: Colors.white.withOpacity(0.3)),
+                              color: Colors.white.withOpacity(0.3),
+                            ),
                           ),
                           child: Row(
                             children: [
@@ -764,74 +975,82 @@ class _RiwayatPageState extends State<RiwayatPage> {
           Expanded(
             child: _isLoading
                 ? const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF0062FF)))
+                    child: CircularProgressIndicator(color: Color(0xFF0062FF)),
+                  )
                 : _errorMsg.isNotEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.wifi_off_rounded,
-                                size: 48, color: Colors.grey.shade300),
-                            const SizedBox(height: 10),
-                            Text(_errorMsg,
-                                style: TextStyle(color: Colors.grey.shade400)),
-                            const SizedBox(height: 12),
-                            ElevatedButton.icon(
-                              onPressed: _fetchRiwayat,
-                              style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0062FF),
-                                  foregroundColor: Colors.white),
-                              icon: const Icon(Icons.refresh),
-                              label: const Text('Coba Lagi'),
-                            )
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.wifi_off_rounded,
+                          size: 48,
+                          color: Colors.grey.shade300,
                         ),
-                      )
-                    : ScrollConfiguration(
-                        behavior: const _NoOverscrollBehavior(),
-                        child: RefreshIndicator(
-                          color: const Color(0xFF0062FF),
-                          onRefresh: _fetchRiwayat,
-                          child: ListView.builder(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding:
-                                const EdgeInsets.fromLTRB(16, 10, 16, 20),
-                            itemCount: rows.isEmpty ? 1 : rows.length,
-                            itemBuilder: (context, i) {
-                              if (rows.isEmpty) {
-                                return Container(
-                                  margin: const EdgeInsets.only(top: 40),
-                                  padding: const EdgeInsets.all(32),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(18),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Icon(
-                                          Icons.history_toggle_off_rounded,
-                                          size: 56,
-                                          color: Colors.grey.shade300),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        'Tidak ada data kehadiran\npada bulan ini.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                            color: Colors.grey.shade400,
-                                            fontSize: 14),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }
-                              return _AbsensiCard(
-                                row: rows[i],
-                                onTap: () => _showDetailDialog(rows[i]),
-                              );
-                            },
+                        const SizedBox(height: 10),
+                        Text(
+                          _errorMsg,
+                          style: TextStyle(color: Colors.grey.shade400),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton.icon(
+                          onPressed: _fetchRiwayat,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0062FF),
+                            foregroundColor: Colors.white,
                           ),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Coba Lagi'),
                         ),
+                      ],
+                    ),
+                  )
+                : ScrollConfiguration(
+                    behavior: const _NoOverscrollBehavior(),
+                    child: RefreshIndicator(
+                      color: const Color(0xFF0062FF),
+                      onRefresh: _fetchRiwayat,
+                      child: ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+                        itemCount: rows.isEmpty ? 1 : rows.length,
+                        itemBuilder: (context, i) {
+                          if (rows.isEmpty) {
+                            return Container(
+                              margin: const EdgeInsets.only(top: 40),
+                              padding: const EdgeInsets.all(32),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    Icons.history_toggle_off_rounded,
+                                    size: 56,
+                                    color: Colors.grey.shade300,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'Tidak ada data kehadiran\npada bulan ini.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Colors.grey.shade400,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          return _AbsensiCard(
+                            row: rows[i],
+                            onTap: () => _showDetailDialog(rows[i]),
+                          );
+                        },
                       ),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -851,18 +1070,41 @@ class _AbsensiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isHadir = row.statusKehadiran == 'Hadir';
-    final statusColor =
-        isHadir ? const Color(0xFF16A34A) : const Color(0xFFD97706);
-    final statusBg =
-        isHadir ? const Color(0xFFDCFCE7) : const Color(0xFFFFF3CD);
+    final isTugasLapangan = row.statusKehadiran == 'Tugas Lapangan';
+    final isDiluarRadiusTerlambat = row.statusKehadiran == 'Diluar Radius & Terlambat';
+    final isAlpa = row.statusKehadiran == 'Alpa';
+    final isSakit = row.statusKehadiran == 'Sakit';
+    final isIzin = row.statusKehadiran == 'Izin';
+
+    final Color statusColor;
+    final Color statusBg;
+    if (isHadir) {
+      statusColor = const Color(0xFF16A34A);
+      statusBg = const Color(0xFFDCFCE7);
+    } else if (isTugasLapangan) {
+      statusColor = const Color(0xFF0369A1);
+      statusBg = const Color(0xFFE0F2FE);
+    } else if (isDiluarRadiusTerlambat || isAlpa) {
+      statusColor = const Color(0xFFDC2626);
+      statusBg = const Color(0xFFFEE2E2);
+    } else if (isSakit) {
+      statusColor = const Color(0xFF6B21A8);
+      statusBg = const Color(0xFFF3E8FF);
+    } else if (isIzin) {
+      statusColor = const Color(0xFF1D4ED8);
+      statusBg = const Color(0xFFDBEAFE);
+    } else {
+      statusColor = const Color(0xFFD97706);
+      statusBg = const Color(0xFFFFF3CD);
+    }
+
     final statusLabel = isHadir ? 'Tepat Waktu' : (row.statusKehadiran ?? '-');
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -918,9 +1160,10 @@ class _AbsensiCard extends StatelessWidget {
                   Text(
                     row.hariLabel,
                     style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF111827)),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF111827),
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Row(
@@ -946,8 +1189,7 @@ class _AbsensiCard extends StatelessWidget {
 
             // Badge status
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: statusBg,
                 borderRadius: BorderRadius.circular(999),
@@ -955,9 +1197,10 @@ class _AbsensiCard extends StatelessWidget {
               child: Text(
                 statusLabel,
                 style: TextStyle(
-                    color: statusColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800),
+                  color: statusColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],
@@ -978,11 +1221,14 @@ class _AbsensiCard extends StatelessWidget {
       children: [
         Icon(icon, size: 12, color: color),
         const SizedBox(width: 3),
-        Text(display,
-            style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: color)),
+        Text(
+          display,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
       ],
     );
   }
@@ -995,7 +1241,10 @@ class _NoOverscrollBehavior extends ScrollBehavior {
   const _NoOverscrollBehavior();
   @override
   Widget buildOverscrollIndicator(
-      BuildContext context, Widget child, ScrollableDetails details) {
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
     return child;
   }
 }

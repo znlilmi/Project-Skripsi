@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:absensi_pam/main.dart';
 
@@ -10,10 +9,10 @@ void main() {
     // Gunakan pump() untuk memicu pergantian frame animasi
     await tester.pump();
 
-    // Cari widget berdasarkan tipe secara eksplisit
-    final progressFinder = find.byType(CircularProgressIndicator);
+    // Cari widget teks judul aplikasi
+    final titleFinder = find.text('PT. Air Minum Bandarmasih');
 
     // Cek apakah ditemukan
-    expect(progressFinder, findsOneWidget);
+    expect(titleFinder, findsOneWidget);
   });
 }

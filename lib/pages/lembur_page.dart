@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import '../services/api_config.dart';
+import '../services/notification_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class LemburPage extends StatefulWidget {
@@ -39,6 +41,9 @@ class _LemburPageState extends State<LemburPage> {
 
   List<_RiwayatLembur> _riwayat = [];
   bool _isLoading = true;
+  Timer? _pollingTimer;
+  final Map<String, String> _knownStatusMap = {};
+  bool _isFirstLoad = true;
 
   final String _baseUrl = ApiConfig.apiUrl;
 
@@ -46,34 +51,125 @@ class _LemburPageState extends State<LemburPage> {
   void initState() {
     super.initState();
     _fetchRiwayat();
+    _pollingTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
+      _fetchRiwayat(silent: true);
+    });
   }
 
-  Future<void> _fetchRiwayat() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _pollingTimer?.cancel();
+    _dateController.dispose();
+    _startTimeController.dispose();
+    _endTimeController.dispose();
+    _taskController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetchRiwayat({bool silent = false}) async {
+    if (!silent) {
+      setState(() => _isLoading = true);
+    }
+    if (widget.nip == 'GUEST') {
+      if (!silent) {
+        setState(() {
+          _riwayat = [
+            _RiwayatLembur(
+              id: '1',
+              tanggal: '08 Jul 2026',
+              jam: '17:00 - 18:30',
+              keterangan: 'Menyelesaikan laporan bulanan divisi IT',
+              status: 'Disetujui',
+            ),
+            _RiwayatLembur(
+              id: '2',
+              tanggal: '10 Jul 2026',
+              jam: '17:00 - 19:00',
+              keterangan: 'Maintenance server production',
+              status: 'Pending',
+            ),
+          ];
+          _isLoading = false;
+        });
+      }
+      return;
+    }
     try {
       final response = await http.get(Uri.parse('$_baseUrl/api_lembur.php?nip=${widget.nip}')).timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['status'] == 'success') {
           final List list = data['data'];
-          setState(() {
-            _riwayat = list.map((e) {
-              final tgl = DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(e['tanggal_lembur']));
-              final jam = "${e['jam_mulai'].substring(0, 5)} - ${e['jam_selesai'].substring(0, 5)}";
-              return _RiwayatLembur(
-                id: e['id_lembur'].toString(),
-                tanggal: tgl,
-                jam: jam,
-                keterangan: e['keterangan'],
-                status: e['status'],
-              );
-            }).toList();
-            _isLoading = false;
-          });
+
+          // Deteksi perubahan status untuk notifikasi (termasuk SPKL)
+          for (var item in list) {
+            final String itemKey = (item['id_lembur'] ?? item['id'] ?? "${item['tanggal_lembur']}_${item['jam_mulai']}").toString();
+            final String currentStatus = (item['status'] ?? 'pending').toString().toLowerCase();
+
+            if (!_isFirstLoad && _knownStatusMap.containsKey(itemKey)) {
+              final String oldStatus = _knownStatusMap[itemKey]!;
+              if (oldStatus != currentStatus) {
+                final notifId = DateTime.now().millisecondsSinceEpoch % 100000;
+                final tgl = DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(item['tanggal_lembur']));
+                final jam = "${item['jam_mulai'].toString().substring(0, 5)} - ${item['jam_selesai'].toString().substring(0, 5)}";
+
+                if (currentStatus == 'disetujui') {
+                  // Notifikasi 1: Status Lembur Disetujui
+                  NotificationService.showNotification(
+                    id: notifId,
+                    title: "Pengajuan Lembur Disetujui! ✅",
+                    body: "Pengajuan lembur Anda tanggal $tgl ($jam) telah disetujui.",
+                  );
+
+                  // Notifikasi 2: Khusus Surat Perintah Kerja Lembur (SPKL)
+                  Future.delayed(const Duration(milliseconds: 1500), () {
+                    NotificationService.showNotification(
+                      id: notifId + 1,
+                      title: "Surat Perintah Lembur (SPKL) Diterbitkan 📄",
+                      body: "Surat Perintah Kerja Lembur (SPKL) telah diterbitkan dan siap diunduh/dicetak di menu Lembur.",
+                    );
+                  });
+                } else if (currentStatus == 'ditolak') {
+                  NotificationService.showNotification(
+                    id: notifId,
+                    title: "Pengajuan Lembur Ditolak ❌",
+                    body: "Pengajuan lembur Anda tanggal $tgl ditolak oleh Admin.",
+                  );
+                } else {
+                  NotificationService.showNotification(
+                    id: notifId,
+                    title: "Status Lembur Diperbarui ℹ️",
+                    body: "Status lembur Anda tanggal $tgl diubah menjadi $currentStatus.",
+                  );
+                }
+              }
+            }
+            _knownStatusMap[itemKey] = currentStatus;
+          }
+          _isFirstLoad = false;
+
+          if (mounted) {
+            setState(() {
+              _riwayat = list.map((e) {
+                final tgl = DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(e['tanggal_lembur']));
+                final jam = "${e['jam_mulai'].substring(0, 5)} - ${e['jam_selesai'].substring(0, 5)}";
+                return _RiwayatLembur(
+                  id: e['id_lembur'].toString(),
+                  tanggal: tgl,
+                  jam: jam,
+                  keterangan: e['keterangan'],
+                  status: e['status'],
+                );
+              }).toList();
+              _isLoading = false;
+            });
+          }
         }
       }
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (mounted && !silent) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -214,6 +310,28 @@ class _LemburPageState extends State<LemburPage> {
     }
 
     setState(() => _isLoading = true);
+    if (widget.nip == 'GUEST') {
+      _showSnack('Pengajuan lembur berhasil dikirim (Simulasi Mode Guest)', Colors.green);
+      final dateStr = _dateController.text;
+      final startStr = _startTimeController.text;
+      final endStr = _endTimeController.text;
+      final taskStr = _taskController.text;
+      _dateController.clear();
+      _startTimeController.clear();
+      _endTimeController.clear();
+      _taskController.clear();
+      setState(() {
+        _riwayat.insert(0, _RiwayatLembur(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          tanggal: DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(dateStr)),
+          jam: '$startStr - $endStr',
+          keterangan: taskStr,
+          status: 'Pending',
+        ));
+        _isLoading = false;
+      });
+      return;
+    }
     try {
       final response = await http.post(
         Uri.parse('$_baseUrl/api_lembur.php'),
