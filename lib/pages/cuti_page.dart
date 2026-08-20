@@ -196,6 +196,25 @@ class _CutiPageState extends State<CutiPage> {
       return;
     }
 
+    // Validasi Tanggal: Tanggal Selesai tidak boleh lebih awal dari Tanggal Mulai
+    final DateTime parsedStart;
+    final DateTime parsedEnd;
+    try {
+      parsedStart = _dateFormat.parse(_startDateController.text);
+      parsedEnd = _dateFormat.parse(_endDateController.text);
+    } catch (_) {
+      _showSnack('Format tanggal tidak valid', Colors.redAccent);
+      return;
+    }
+
+    if (parsedEnd.isBefore(parsedStart)) {
+      _showSnack(
+        'Tanggal selesai tidak boleh sebelum tanggal mulai!',
+        Colors.redAccent,
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     if (widget.nip == 'GUEST') {
       _showSnack('Pengajuan cuti berhasil dikirim (Simulasi Mode Guest)', Colors.green);
@@ -216,8 +235,8 @@ class _CutiPageState extends State<CutiPage> {
       return;
     }
     try {
-      final tglMulai = _dbFormat.format(_dateFormat.parse(_startDateController.text));
-      final tglSelesai = _dbFormat.format(_dateFormat.parse(_endDateController.text));
+      final tglMulai = _dbFormat.format(parsedStart);
+      final tglSelesai = _dbFormat.format(parsedEnd);
 
       final response = await http.post(
         Uri.parse('$_baseUrl/api_cuti.php'),
