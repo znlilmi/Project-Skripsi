@@ -1,17 +1,20 @@
-# absensi_pam
+# 📱 Mobile Attendance (E-Presensi Mobile)
 
-A new Flutter project.
+Aplikasi presensi dan absensi karyawan/mahasiswa berbasis mobile yang modern menggunakan framework Flutter.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter application.
+## ✨ Fitur Utama
+- **📸 Presensi Berbasis Kamera**: Pengambilan foto selfie langsung saat absensi masuk/pulang.
+- **📝 Pengajuan Izin & Cuti**: Formulir pengajuan cuti terintegrasi.
+- **⏰ Pengajuan Lembur**: Pencatatan jam lembur tugas tambahan.
+- **📍 Tugas Lapangan**: Manajemen aktivitas presensi di luar kantor/lapangan.
+- **📊 Riwayat Presensi**: Monitoring histori kehadiran lengkap.
+- **🔐 Autentikasi Pengguna**: Login, registrasi akun, dan splash screen.
 
-A few resources to get you started if this is your first Flutter project:
+---
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## 🛠️ Tech Stack
+- **Framework**: Flutter SDK (Dart)
+- **State & UI**: Material Design, Custom Widgets & Camera Integration
+- **Target Platform**: Android & iOS
